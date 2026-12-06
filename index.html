@@ -58,7 +58,7 @@ const currentRack=p=>{const c=T('c').filter(x=>nz(x.plate)===nz(p)).sort((a,b)=>
 function render(){try{render0()}catch(e){console.error(e);const a=$('#app');if(a)a.innerHTML='<p class="card">畫面發生錯誤：'+esc(e.message)+'</p>'}}
 function render0(){
  const a=$('#app');
- let h=`<div class="top"><div><div class="mu">泰勝運輸・${mode}</div><h1>車隊調度中心</h1><div class="mu">掌握每一趟運程，讓調度更有條理。</div></div><div class="card"><div class="mu">目前登入者</div><b>${esc(U?U.name:'尚未登入')}</b> <span class="mu">${U?esc(U.role)+(U.plate?'・'+esc(U.plate):''):''}</span><div class="bar" style="margin:8px 0 0">${U?'<button class="sec" data-a="logout">登出</button>':'<button class="pri" data-a="login">登入</button>'}${drv()?'<button class="pri" data-a="checkin">報班</button><button class="sec" data-a="yard">台中車場接／放板</button>':''}${adm()?'<button class="pri" data-a="newjob">新增運單</button>':''}</div></div></div>`;
+ let h=`<div class="top"><div><div class="mu">泰勝運輸・${mode}</div><h1>車隊調度中心</h1><div class="mu">掌握每一趟運程，讓調度更有條理。</div></div><div class="card"><div class="mu">目前登入者</div><b>${esc(U?U.name:'尚未登入')}</b> <span class="mu">${U?esc(U.role)+(U.plate?'・'+esc(U.plate):''):''}</span><div class="bar" style="margin:8px 0 0">${U?'<button class="sec" data-a="logout">登出</button>':'<button class="pri" data-a="login">登入</button>'}${drv()?'<button class="pri" data-a="checkin">報班</button><button class="sec" data-a="yard">台中車場接／放板</button>':''}${adm()?'<button class="pri" data-a="newjob">新增運單</button><button class="sec" data-a="export">匯出備份</button>':''}</div></div></div>`;
  if(!U){a.innerHTML=h+'<p class="card">請先登入（僅切換身分，非安全驗證）。</p>';return}
  const all=T('j');
  const dj=all.filter(j=>day==='all'||j.date===day||['等裝櫃拖交','拖交中'].includes(j.status));
@@ -109,7 +109,33 @@ const A={
  logout(){const p=D.find(x=>x.id===pid(U.name));if(p)p.on=0;U=null;save();render()},
  cat(e){cat=e.dataset.v;render()},today(){day=td();render()},
  readmsg(e){const m=T('m').find(x=>x.id===e.dataset.id);if(!m)return;markRead(m);save();render()},
- readall(){myMsgs().forEach(markRead);save();render();toast('已全部標示為已讀')},alld(){day='all';render()},
+ readall(){myMsgs().forEach(markRead);save();render();toast('已全部標示為已讀')},
+ async export(){
+  const ds=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),a30=new Date();a30.setDate(a30.getDate()-30);
+  const r=await ask('匯出備份（運單、訊息、報班、照片）',[{k:'from',l:'起始日期',t:'date',v:ds(a30),r:1},{k:'to',l:'結束日期',t:'date',v:td(),r:1},{k:'ph',l:'包含照片',t:'select',o:['是','否'],v:'是'}],'開始匯出');if(!r)return;
+  try{
+   if(!window.JSZip)await new Promise((ok,no)=>{const x=document.createElement('script');x.src='https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';x.onload=ok;x.onerror=()=>no(new Error('無法載入壓縮元件，請確認網路'));document.head.appendChild(x)});
+   const zip=new JSZip(),inR=d=>d>=r.from&&d<=r.to,safe=x=>String(x||'').replace(/[\\/:*?"<>|\s]+/g,'_').replace(/\.[^.]*$/,'').slice(0,40);
+   const jobs=T('j').filter(j=>inR(j.date||'')).sort((x,y)=>(x.date||'').localeCompare(y.date||'')),path={};let miss=0,n=0,tot=0;
+   const kinds=[['領櫃','pphoto'],['拖交','hphoto'],['轉運','tphoto']];
+   if(r.ph==='是'){
+    const as=window.claude&&await claude.use('assets');
+    jobs.forEach(j=>kinds.forEach(([,k])=>{if(j[k]&&j[k].id)tot++}));
+    for(const j of jobs)for(const [kn,k] of kinds){const p=j[k];if(!p||!p.id)continue;n++;if(n%5===0)toast('下載照片 '+n+'/'+tot+'…');
+     let d=null;try{d=as&&await as.get(p.id)}catch(e){}
+     if(!d){miss++;continue}
+     const f='photos/'+j.date+'_'+kn+'_'+safe(j.container||j.id)+'_'+p.id+'.jpg';zip.file(f,d.split(',')[1],{base64:true});path[j.id+k]=f}}
+   const csv=rows=>'\ufeff'+rows.map(x=>x.map(c=>'"'+String(c==null?'':c).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+   const jh=['日期','類別','狀態','車牌','司機','電話','貨主','板架','櫃號','櫃號2','S/O','領櫃地點','送貨地點','預定交櫃地點','實際交櫃地點','拖交司機','碼頭','船公司','船名','航次','領櫃代號','櫃型','空重','進出口','領櫃照片','拖交照片','轉運照片','運單ID'];
+   zip.file('運單.csv',csv([jh,...jobs.map(j=>[j.date,j.cat,dst(j),j.plate,j.driver,j.phone,j.owner,j.rack,j.container,j.container2,j.so,j.pickup,j.dest,j.ret,j.handoffLoc,j.handoffBy,j.pier,j.line,j.vessel,j.voyage,j.code,j.ctype,j.load,j.dir,path[j.id+'pphoto']||(j.pphoto&&j.pphoto.name)||'',path[j.id+'hphoto']||(j.hphoto&&j.hphoto.name)||'',path[j.id+'tphoto']||(j.tphoto&&j.tphoto.name)||'',j.id])]));
+   const ms=T('m').filter(m=>inR(ds(new Date(m.at)))).sort((x,y)=>x.at.localeCompare(y.at));
+   zip.file('訊息.csv',csv([['時間','對象','發送者','內容','已讀名單'],...ms.map(m=>[new Date(m.at).toLocaleString('zh-TW'),m.to,m.from,m.body,T('r').filter(x=>x.mid===m.id).map(x=>x.name).join('、')])]));
+   const cs=T('c').filter(c=>inR(ds(new Date(c.at)))).sort((x,y)=>x.at.localeCompare(y.at));
+   zip.file('報班.csv',csv([['時間','車牌','司機','類型','板架','地點'],...cs.map(c=>[new Date(c.at).toLocaleString('zh-TW'),c.plate,c.driver,c.type,c.rack,c.loc])]));
+   toast('壓縮中…');const blob=await zip.generateAsync({type:'blob'});
+   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='車隊備份_'+r.from+'_'+r.to+'.zip';document.body.appendChild(a);a.click();a.remove();
+   toast('匯出完成：運單 '+jobs.length+'、訊息 '+ms.length+'、報班 '+cs.length+(r.ph==='是'?'、照片 '+(n-miss)+(miss?'（'+miss+' 張已過期或讀取失敗）':''):''))
+  }catch(e){console.error(e);toast('匯出失敗：'+e.message,true)}},alld(){day='all';render()},
  async newjob(){const c=await ask('選擇運單類型',[{k:'cat',l:'類別',t:'select',o:CATS,v:cat==='all'?'出口櫃':cat}],'下一步');if(!c)return;const r=await ask(c.cat==='出口櫃'?'領櫃資訊':c.cat+'資料',jf({cat:c.cat}),c.cat==='進口櫃'?'確認進口櫃資料':'儲存');if(!r)return;const j={t:'j',id:uid(),status:'待安排',cat:c.cat,...r,plate:'',driver:''};setPlate(j,r.plate);D.push(j);save();render();toast('運單已新增')},
  async editj(e){const j=D.find(x=>x.id===e.dataset.id);const r=await ask('編輯運單',jf(j));if(!r)return;const old=j.plate;Object.assign(j,r);if(r.plate!==old||!r.plate){setPlate(j,r.plate)}save();render()},
  async delj(e){if(!await ask('確定刪除這張運單？此動作無法復原。',[],'確認刪除'))return;D=D.filter(x=>x.id!==e.dataset.id);save();render()},
