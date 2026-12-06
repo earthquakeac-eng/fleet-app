@@ -47,6 +47,12 @@ fm.onsubmit=e=>{e.preventDefault();m.hidden=true;res(Object.fromEntries(new Form
 const veh=p=>T('v').find(v=>nz(v.plate)===nz(p));
 const offl=c=>{const ps=T('p').filter(p=>(p.plate&&nz(p.plate)===nz(c.plate))||(c.driver&&nz(p.name)===nz(c.driver)));return ps.length>0&&!ps.some(p=>p.on)};
 const dst=j=>j.status==='等裝櫃拖交'&&j.handoffBy?'拖交中':j.status;
+let mflt='unread';
+const rdby=(m,n)=>T('r').some(r=>r.mid===m.id&&nz(r.name)===nz(n));
+const mtg=m=>m.to==='所有人'?[...new Set(T('v').map(v=>v.driver).filter(Boolean))]:[m.to];
+const mdone=m=>adm()?mtg(m).every(n=>rdby(m,n)):rdby(m,U.name);
+const myMsgs=()=>T('m').filter(m=>adm()||m.to==='所有人'||nz(m.to)===nz(U.name));
+const markRead=m=>{if(!rdby(m,U.name))D.push({t:'r',id:'r_'+m.id+'_'+pid(U.name).slice(2),mid:m.id,name:U.name,at:new Date().toISOString()})};
 const rt=j=>j.cat==='出口櫃'&&j.handoffBy?[j.dest,j.handoffLoc||j.ret]:[j.pickup,j.dest||j.ret];
 const currentRack=p=>{const c=T('c').filter(x=>nz(x.plate)===nz(p)).sort((a,b)=>b.at.localeCompare(a.at))[0];return c&&['有板架報班','台中車場接板報班','轉運抵達報班'].includes(c.type)?(c.rack||''):''};
 function render(){try{render0()}catch(e){console.error(e);const a=$('#app');if(a)a.innerHTML='<p class="card">畫面發生錯誤：'+esc(e.message)+'</p>'}}
@@ -66,8 +72,10 @@ function render0(){
  if(drv()){const rts=T('j').filter(j=>j.status!=='已完成'&&((mine(j)&&['已接收','執行中'].includes(j.status))||(['等裝櫃拖交','拖交中'].includes(j.status)&&nz(j.handoffBy)===nz(U.name))));h+=`<h2>目前執行的運送路線</h2>`+(rts.map(j=>`<div class="card job"><b>${esc(j.cat)}　${esc(rt(j)[0]||'起點')} → ${esc(rt(j)[1]||'終點')}</b><div class="d"><span>${esc(dst(j))}</span>${j.handoffBy?'<span>已接手拖交</span>':''}</div></div>`).join('')||'<p class="mu">目前沒有執行中的路線</p>')}
  if(adm())h+=`<h2>車輛 ${T('v').length} <button class="sec" data-a="addv">新增車輛</button></h2><div class="grid">${T('v').map(v=>`<div class="card"><b>${esc(v.plate)}</b> <span class="pill">${T('p').some(p=>p.on&&((p.plate&&nz(p.plate)===nz(v.plate))||(v.driver&&nz(p.name)===nz(v.driver))))?'已登入':'未登入'}</span><div class="mu">${esc(v.driver)}・${esc(v.phone)}</div><div class="bar" style="margin:8px 0 0"><button class="sec" data-a="editv" data-id="${v.id}">編輯</button><button class="sec" data-a="delv" data-id="${v.id}">刪除</button></div></div>`).join('')||'<p class="mu">尚無車輛</p>'}</div>`;
  const names=[...new Set(T('v').map(v=>v.driver).filter(Boolean))];
- const ms=T('m').filter(m=>adm()||m.to==='所有人'||nz(m.to)===nz(U.name)).sort((x,y)=>y.at.localeCompare(x.at));
- h+=`<h2>訊息</h2>`+(adm()?`<form id="mf" class="bar"><select name="to" style="width:auto"><option>所有人</option>${names.map(n=>`<option>${esc(n)}</option>`).join('')}</select><input name="body" required maxlength="500" placeholder="輸入訊息" style="flex:1;min-width:160px"><button class="pri">傳送</button></form>`:'')+(ms.slice(0,20).map(m=>`<div class="card job"><span class="mu">給 ${esc(m.to)}・${esc(m.from)}・${new Date(m.at).toLocaleString('zh-TW')}</span><div>${esc(m.body)}</div></div>`).join('')||'<p class="mu">目前沒有訊息</p>');
+ const ms=myMsgs().sort((x,y)=>y.at.localeCompare(x.at));
+ const unread=ms.filter(m=>!mdone(m)),hist=ms.filter(mdone),list=mflt==='unread'?unread:mflt==='hist'?hist:ms;
+ const mc=m=>{const tg=mtg(m),un=tg.filter(n=>!rdby(m,n));return `<div class="card job"><span class="mu">給 ${esc(m.to)}・${esc(m.from)}・${new Date(m.at).toLocaleString('zh-TW')}</span><div>${esc(m.body)}</div>`+(adm()?`<div class="mu">已讀 ${tg.length-un.length}/${tg.length}${un.length?'・未讀：'+esc(un.join('、')):''}</div>`:(mdone(m)?'<div class="mu">已讀</div>':`<div class="bar" style="margin:8px 0 0"><button class="sec" data-a="readmsg" data-id="${m.id}">標示已讀</button></div>`))+'</div>'};
+ h+=`<h2>訊息 <select id="mfl" style="width:auto;font-weight:400"><option value="unread" ${mflt==='unread'?'selected':''}>未讀訊息 (${unread.length})</option><option value="hist" ${mflt==='hist'?'selected':''}>歷史訊息 (${hist.length})</option><option value="all" ${mflt==='all'?'selected':''}>全部 (${ms.length})</option></select>${drv()&&unread.length?' <button class="sec" data-a="readall">全部標示已讀</button>':''}</h2>`+(adm()?`<form id="mf" class="bar"><select name="to" style="width:auto"><option>所有人</option>${names.map(n=>`<option>${esc(n)}</option>`).join('')}</select><input name="body" required maxlength="500" placeholder="輸入訊息" style="flex:1;min-width:160px"><button class="pri">傳送</button></form>`:'')+(list.slice(0,30).map(mc).join('')||`<p class="mu">${mflt==='unread'?'沒有未讀訊息':mflt==='hist'?'沒有歷史訊息':'目前沒有訊息'}</p>`);
  const rows=dj.filter(j=>(cat==='all'||j.cat===cat)&&(st==='all'||dst(j)===st)&&(!q||[j.owner,j.container,j.so,j.driver,j.plate,j.pickup,j.dest].some(x=>nz(x).includes(nz(q))))).sort((x,y)=>(x.date||'').localeCompare(y.date||''));
  h+=`<h2>運單列表</h2><div class="bar"><input type="date" id="dd" value="${day==='all'?'':day}" style="width:auto"><button class="sec" data-a="today">今天</button><button class="sec" data-a="alld">所有工作</button><input id="qq" value="${esc(q)}" placeholder="搜尋單號、客戶、司機…" style="flex:1;min-width:140px"><select id="sf" style="width:auto"><option value="all">所有狀態</option>${['待安排','已派車','已接收','執行中','等裝櫃拖交','拖交中','已完成'].map(s=>`<option ${st===s?'selected':''}>${s}</option>`).join('')}</select></div>`;
  h+=rows.map(jobHtml).join('')||'<p class="card mu">沒有符合條件的運單</p>';
@@ -99,7 +107,9 @@ const pushDone=(j,by,r)=>{if(!r)return;const b={t:'c',id:uid(),plate:U.plate||j.
 const A={
  async login(){const r=await ask('選擇使用者身分',[{k:'name',l:'使用者名稱',r:1},{k:'role',l:'登入身份',t:'select',o:['管理者','司機']},{k:'plate',l:'車牌（司機用）'}],'登入');if(!r)return;U={name:r.name.trim(),role:r.role,plate:r.role==='司機'?r.plate.trim():''};D=D.filter(x=>x.id!==pid(U.name));D.push({t:'p',id:pid(U.name),name:U.name,plate:U.plate,on:1,at:new Date().toISOString()});save();render()},
  logout(){const p=D.find(x=>x.id===pid(U.name));if(p)p.on=0;U=null;save();render()},
- cat(e){cat=e.dataset.v;render()},today(){day=td();render()},alld(){day='all';render()},
+ cat(e){cat=e.dataset.v;render()},today(){day=td();render()},
+ readmsg(e){const m=T('m').find(x=>x.id===e.dataset.id);if(!m)return;markRead(m);save();render()},
+ readall(){myMsgs().forEach(markRead);save();render();toast('已全部標示為已讀')},alld(){day='all';render()},
  async newjob(){const c=await ask('選擇運單類型',[{k:'cat',l:'類別',t:'select',o:CATS,v:cat==='all'?'出口櫃':cat}],'下一步');if(!c)return;const r=await ask(c.cat==='出口櫃'?'領櫃資訊':c.cat+'資料',jf({cat:c.cat}),c.cat==='進口櫃'?'確認進口櫃資料':'儲存');if(!r)return;const j={t:'j',id:uid(),status:'待安排',cat:c.cat,...r,plate:'',driver:''};setPlate(j,r.plate);D.push(j);save();render();toast('運單已新增')},
  async editj(e){const j=D.find(x=>x.id===e.dataset.id);const r=await ask('編輯運單',jf(j));if(!r)return;const old=j.plate;Object.assign(j,r);if(r.plate!==old||!r.plate){setPlate(j,r.plate)}save();render()},
  async delj(e){if(!await ask('確定刪除這張運單？此動作無法復原。',[],'確認刪除'))return;D=D.filter(x=>x.id!==e.dataset.id);save();render()},
@@ -126,7 +136,7 @@ const A={
  async delv(e){if(!await ask('確定刪除這輛車？',[],'確認刪除'))return;D=D.filter(x=>x.id!==e.dataset.id);save();render()}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&A[b.dataset.a])A[b.dataset.a](b)});
-document.addEventListener('change',e=>{if(e.target.id==='dd'){day=e.target.value||td();render()}if(e.target.id==='sf'){st=e.target.value;render()}});
+document.addEventListener('change',e=>{if(e.target.id==='dd'){day=e.target.value||td();render()}if(e.target.id==='sf'){st=e.target.value;render()}if(e.target.id==='mfl'){mflt=e.target.value;render()}});
 document.addEventListener('input',e=>{if(e.target.id==='qq'){q=e.target.value;const p=e.target.selectionStart;render();const n=$('#qq');n.focus();n.setSelectionRange(p,p)}});
 document.addEventListener('submit',e=>{if(e.target.id==='mf'){e.preventDefault();const f=new FormData(e.target);D.push({t:'m',id:uid(),to:f.get('to'),body:String(f.get('body')).trim(),from:U.name,at:new Date().toISOString()});save();render();toast('訊息已傳送')}});
 document.addEventListener('click',async e=>{const a=e.target.closest('[data-ph]');if(!a)return;e.preventDefault();const m=$('#modal');m.innerHTML='<div class="box"><div class="mu">載入照片中…</div></div>';m.hidden=false;let d=null;try{const as=await claude.use('assets');d=as&&await as.get(a.dataset.ph)}catch(x){}
