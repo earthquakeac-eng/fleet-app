@@ -27,6 +27,8 @@ details.sec{margin:14px 0}details.sec>summary{cursor:pointer;font-weight:700;fon
 .job.c-ex{border:2px solid #2e9e5b}.job.c-im{border:2px solid #e0b100}.job.c-tr{border:2px solid #d64545}
 @keyframes blink{50%{opacity:.25}}.blink{animation:blink 1s infinite}.mbn{position:sticky;top:6px;z-index:6;background:#d64545;color:#fff;border-radius:12px;padding:10px 14px;font-weight:700;margin:10px 0;cursor:pointer}
 @media(prefers-reduced-motion:reduce){.blink{animation:none}}
+.chip.c-ex{border:2px solid #2e9e5b}.chip.c-im{border:2px solid #e0b100}.chip.c-tr{border:2px solid #d64545}
+.chip.c-ex.on{background:#2e9e5b;color:#fff}.chip.c-im.on{background:#e0b100;color:#3a2f00}.chip.c-tr.on{background:#d64545;color:#fff}
 </style></head><body><main id="app"></main><div id="modal" hidden></div><div id="toast"></div>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -81,7 +83,7 @@ function render0(){
  if(unreadN)h+=`<div class="mbn blink" data-a="gomsg">● 你有 ${unreadN} 則未讀訊息，點此查看</div>`;
  const fresh=drv()?myMsgs().filter(m=>!mdone(m)&&!notified.has(m.id)):[];
  if(fresh.length){fresh.forEach(m=>notified.add(m.id));setTimeout(()=>{toast('📩 有新訊息：'+String(fresh[0].body||'').slice(0,30));beep()},50)}
- h+=`<h2>運務分類</h2><div class="bar"><button class="chip ${cat==='all'?'on':''}" data-a="cat" data-v="all">全部 ${dj.length}</button>${CATS.map(c=>`<button class="chip ${cat===c?'on':''}" data-a="cat" data-v="${c}">${c} ${cnt(c)}</button>`).join('')}</div>`;
+ h+=`<h2>運務分類</h2><div class="bar"><button class="chip ${cat==='all'?'on':''}" data-a="cat" data-v="all">全部 ${dj.length}</button>${CATS.map(c=>`<button class="chip ${c==='出口櫃'?'c-ex':c==='進口櫃'?'c-im':'c-tr'} ${cat===c?'on':''}" data-a="cat" data-v="${c}">${c} ${cnt(c)}</button>`).join('')}</div>`;
  const wait=waiting();
  h+=`<div class="grid">${[['全部運單',dj.length],['待安排',dj.filter(j=>j.status==='待安排').length+wait.length],['已派車',dj.filter(j=>j.status==='已派車').length],['已完成',dj.filter(j=>j.status==='已完成').length]].map(([l,n])=>`<div class="card"><div class="mu">${l}</div><div class="num">${n}</div></div>`).join('')}</div>`;
  h+=`<h2>待安排車輛 ${wait.length}</h2>`+(wait.length?`<div class="grid">${wait.map(c=>`<div class="card"><b>${esc(c.plate)}</b><div class="mu">司機：${esc(c.driver||'—')}<br>板架：${esc(c.rack||'—')}<br>地點：${esc(c.loc||'—')}<br>${esc(c.type)}・${new Date(c.at).toLocaleString('zh-TW')}</div>${drv()?`<div class="bar" style="margin:8px 0 0"><button class="sec" data-a="cancelci" data-plate="${esc(c.plate)}">取消報班</button></div>`:''}</div>`).join('')}</div>`:'<p class="mu">目前沒有待安排的報班車輛</p>');
