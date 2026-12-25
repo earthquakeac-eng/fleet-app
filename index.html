@@ -53,7 +53,7 @@ const addPh=(j,k,arr)=>{j[k]=[...phl(j[k]),...(arr||[])]};
 const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',3500)};
 const T=t=>D.filter(r=>r.t===t),adm=()=>U&&U.role==='管理者',drv=()=>U&&U.role==='司機';
 const CATS=['出口櫃','進口櫃','轉運'],CK=['空車頭報班','有板架報班','台中車場接板報班','台中車場放板'];
-const own=j=>drv()&&!['已完成','待安排','車場待運'].includes(j.status)&&(HS.includes(j.status)?nz(j.handoffBy)===nz(U.name):mine(j));
+const own=j=>drv()&&!['已完成','待安排','車場待運','暫存待靠碼頭'].includes(j.status)&&(HS.includes(j.status)?nz(j.handoffBy)===nz(U.name):mine(j));
 const mine=j=>drv()&&((j.plate&&nz(j.plate)===nz(U.plate))||(j.driver&&nz(j.driver)===nz(U.name)));
 function ask(title,fs,ok='儲存'){return new Promise(res=>{const m=$('#modal');
 m.innerHTML=`<form class="box${fs.length>6?' w':''}"><h3>${esc(title)}</h3><div class="${fs.length>6?'g2':'g1'}">${fs.map(f=>f.t==='pair'?`<label style="grid-column:1/-1">${esc(f.l)}<span style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><input name="${f.k}" value="${esc(f.v||'')}" placeholder="第一櫃號"><input name="${f.k2}" value="${esc(f.v2||'')}" placeholder="第二櫃號"></span></label>`:`<label ${f.when?`data-when="${f.when[0]}|${esc(f.when[1])}" data-not="${f.not?1:0}"`:''}>${esc(f.l)}${f.t==='select'?`<select name="${f.k}">${f.o.map(o=>{const v=o.v??o,l=o.l??o;return `<option value="${esc(v)}" ${o.busy?'data-busy="1"':''} ${v===f.v?'selected':''}>${esc(l)}</option>`}).join('')}</select>`:f.t==='file'?`<input type="file" accept="image/*" multiple data-f="${f.k}"><span class="mu" data-fl="${f.k}">尚未選擇照片（最多 ${f.mx??4} 張，可一次選多張，也可分次加入）</span>`:`<input name="${f.k}" type="${f.t||'text'}" value="${esc(f.v||'')}" ${f.r?'required':''} ${f.ro?'readonly placeholder="'+(f.k==='driver'||f.k==='phone'?'選擇車牌後自動帶入':'自動帶入')+'"':''}>`}</label>`).join('')}</div><div class="row"><button type="button" class="sec">取消</button><button class="pri">${ok}</button></div></form>`;
@@ -63,7 +63,7 @@ fm.querySelectorAll('input[type=file]').forEach(inp=>{const k=inp.dataset.f;file
 fm.addEventListener('click',e=>{const c=e.target.closest('[data-clr]');if(c){e.preventDefault();files[c.dataset.clr]=[];show(c.dataset.clr)}});
 const applyWhen=()=>{fm.querySelectorAll('[data-when]').forEach(l=>{const[k,v]=l.dataset.when.split('|'),sel=fm.querySelector('[name="'+k+'"]'),hit=!!sel&&!sel.disabled&&sel.value===v,on=l.dataset.not==='1'?!hit:hit;l.hidden=!on;l.querySelectorAll('input,select').forEach(i=>i.disabled=!on)})};
 fm.addEventListener('change',applyWhen);applyWhen();
-fm.onsubmit=e=>{e.preventDefault();for(const f of fs)if(f.t==='select'&&f.r){const c=fm.querySelector('[name="'+f.k+'"]');if(c&&!c.disabled&&!c.value)return toast('請選擇'+f.l)}const o=Object.fromEntries(new FormData(fm));for(const f of fs)if(f.t==='file'){o[f.k]=files[f.k]||[];if(f.r&&!o[f.k].length)return toast('請至少上傳一張照片')}m.hidden=true;res(o)};const i=fm.querySelector('input,select');i&&i.focus()})}
+fm.onsubmit=e=>{e.preventDefault();for(const f of fs)if(f.t==='select'&&f.r){const c=fm.querySelector('[name="'+f.k+'"]');if(c&&!c.disabled&&!c.value)return toast('請選擇'+f.l)}const o=Object.fromEntries(new FormData(fm));for(const f of fs)if(f.t==='file'){o[f.k]=files[f.k]||[];const fi=fm.querySelector('[data-f="'+f.k+'"]');if(f.r&&!o[f.k].length&&!(fi&&fi.disabled))return toast('請至少上傳一張照片')}m.hidden=true;res(o)};const i=fm.querySelector('input,select');i&&i.focus()})}
 const veh=p=>T('v').find(v=>nz(v.plate)===nz(p));
 const offl=c=>{const ps=T('p').filter(p=>(p.plate&&nz(p.plate)===nz(c.plate))||(c.driver&&nz(p.name)===nz(c.driver)));return ps.length>0&&!ps.some(p=>p.on)};
 const td2=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
@@ -96,7 +96,7 @@ function render0(){
  let h=`<div class="top"><div><div class="mu">泰勝運輸・${mode}</div><h1>車隊調度中心</h1><div class="mu">掌握每一趟運程，讓調度更有條理。</div></div><div class="card"><div class="mu">目前登入者</div><b>${esc(U?U.name:'尚未登入')}</b> <span class="mu">${U?esc(U.role)+(U.plate?'・'+esc(U.plate):''):''}</span><div class="bar" style="margin:8px 0 0">${U?'<button class="sec" data-a="logout">登出</button>':'<button class="pri" data-a="login">登入</button>'}${drv()?'<button class="pri" data-a="checkin">報班</button><button class="sec" data-a="yard">台中車場接／放板</button>':''}${adm()?'<button class="pri" data-a="newjob">新增運單</button><button class="sec" data-a="export">匯出備份</button>':''}</div></div></div>`;
  if(!U){a.innerHTML=h+'<p class="card">請先登入（僅切換身分，非安全驗證）。</p>';return}
  const all=T('j');
- const dj=all.filter(j=>day==='all'||j.date===day||HS.includes(j.status)||j.status==='車場待運');
+ const dj=all.filter(j=>day==='all'||j.date===day||HS.includes(j.status)||j.status==='車場待運'||j.status==='暫存待靠碼頭');
  const cnt=c=>dj.filter(j=>j.cat===c).length;
  const unreadN=drv()?myMsgs().filter(m=>!mdone(m)).length:0;
  document.title=(unreadN?'('+unreadN+') ':'')+'車隊調度中心';
@@ -119,13 +119,13 @@ function render0(){
  const mc=m=>{const tg=mtg(m),un=tg.filter(n=>!rdby(m,n));return `<div class="card job"><span class="mu">給 ${esc(m.to)}・${esc(m.from)}・${new Date(m.at).toLocaleString('zh-TW')}</span><div>${esc(m.body)}</div>`+(adm()?`<div class="mu">已讀 ${tg.length-un.length}/${tg.length}${un.length?'・未讀：'+esc(un.join('、')):''}</div>`:(mdone(m)?'<div class="mu">已讀</div>':`<div class="bar" style="margin:8px 0 0"><button class="sec" data-a="readmsg" data-id="${m.id}">標示已讀</button></div>`))+'</div>'};
  h+=`<h2 id="msec">訊息 ${unreadN?'<span class="blink" style="color:#d64545;font-size:13px">● 新訊息</span> ':''}<select id="mfl" style="width:auto;font-weight:400"><option value="unread" ${mflt==='unread'?'selected':''}>未讀訊息 (${unread.length})</option><option value="hist" ${mflt==='hist'?'selected':''}>歷史訊息 (${hist.length})</option><option value="all" ${mflt==='all'?'selected':''}>全部 (${ms.length})</option></select>${drv()&&unread.length?' <button class="sec" data-a="readall">全部標示已讀</button>':''}</h2>`+(adm()?`<form id="mf" class="bar"><select name="to" style="width:auto"><option>所有人</option>${names.map(n=>`<option>${esc(n)}</option>`).join('')}</select><input name="body" required maxlength="500" placeholder="輸入訊息" style="flex:1;min-width:160px"><button class="pri">傳送</button></form>`:'')+(list.slice(0,30).map(mc).join('')||`<p class="mu">${mflt==='unread'?'沒有未讀訊息':mflt==='hist'?'沒有歷史訊息':'目前沒有訊息'}</p>`);
  const rows=dj.filter(j=>(cat==='all'||j.cat===cat)&&(st==='all'||dst(j)===st)&&(!q||[j.owner,j.container,j.so,j.driver,j.plate,j.pickup,j.dest].some(x=>nz(x).includes(nz(q))))).sort((x,y)=>(x.date||'').localeCompare(y.date||''));
- h+=`<h2>運單列表</h2><div class="bar"><input type="date" id="dd" value="${day==='all'?'':day}" style="width:auto"><button class="sec" data-a="today">今天</button><button class="sec" data-a="alld">所有工作</button><input id="qq" value="${esc(q)}" placeholder="搜尋單號、客戶、司機…" style="flex:1;min-width:140px"><select id="sf" style="width:auto"><option value="all">所有狀態</option>${['待安排','已派車','已接收','執行中','車場待運','等裝櫃拖交','拖交中','等拆空拖交','拆空拖交中','已完成'].map(s=>`<option ${st===s?'selected':''}>${s}</option>`).join('')}</select></div>`;
+ h+=`<h2>運單列表</h2><div class="bar"><input type="date" id="dd" value="${day==='all'?'':day}" style="width:auto"><button class="sec" data-a="today">今天</button><button class="sec" data-a="alld">所有工作</button><input id="qq" value="${esc(q)}" placeholder="搜尋單號、客戶、司機…" style="flex:1;min-width:140px"><select id="sf" style="width:auto"><option value="all">所有狀態</option>${['待安排','已派車','已接收','執行中','車場待運','暫存待靠碼頭','等裝櫃拖交','拖交中','等拆空拖交','拆空拖交中','已完成'].map(s=>`<option ${st===s?'selected':''}>${s}</option>`).join('')}</select></div>`;
  h+=rows.map(jobHtml).join('')||'<p class="card mu">沒有符合條件的運單</p>';
  a.innerHTML=h;const qq=$('#qq');if(qq&&document.activeElement===document.body&&q){}
 }
 const ph=(l,p)=>{const a=phl(p);return a.length?`<span>${l}：<b>${a.map(x=>x.id?`<a href="#" data-ph="${esc(x.id)}">${esc(x.name)}</a>`:esc(x.name)).join('、')}</b></span>`:''};
 const legs=j=>{const L=j.yardBy?[['領櫃地點 → 台中車場（放車場）',j.pickup,'台中車場'],['車場 → '+(j.cat==='轉運'?'交櫃地點':'送貨地點'),'台中車場',j.cat==='轉運'?j.ret:j.dest]]:[[j.cat==='轉運'?'領櫃地點 → 交櫃地點':'領櫃地點 → 送貨地點',j.pickup,j.cat==='轉運'?j.ret:j.dest]];if(j.cat==='出口櫃'&&(j.ret||j.handoffLoc))L.push(['拖交：送貨地點 → 交櫃地點',j.dest,j.handoffLoc||j.ret]);if(j.cat==='進口櫃'&&j.ret)L.push(['拆空拖交：送貨地點 → 交櫃地點',j.dest,j.handoffLoc||j.ret]);return L.map(([l,a,b])=>`<span>${l}：<b>${esc(a||'—')} → ${esc(b||'—')}</b></span>`).join('')};
-const waitTag=j=>{if(!['等裝櫃拖交','等拆空拖交','車場待運'].includes(j.status)||j.handoffBy||!j.date)return'';const n=Math.round((new Date(td()+'T00:00:00')-new Date((j.status==='車場待運'&&j.yardAt?td2(j.yardAt):j.date)+'T00:00:00'))/864e5);return n>0?`<span class="pill" style="background:#fdecec;color:#c0392b">已等待 ${n} 天</span>`:''};
+const waitTag=j=>{if(!['等裝櫃拖交','等拆空拖交','車場待運','暫存待靠碼頭'].includes(j.status)||j.handoffBy||!j.date)return'';const n=Math.round((new Date(td()+'T00:00:00')-new Date((j.status==='車場待運'&&j.yardAt?td2(j.yardAt):j.date)+'T00:00:00'))/864e5);return n>0?`<span class="pill" style="background:#fdecec;color:#c0392b">已等待 ${n} 天</span>`:''};
 const arrived=j=>T('c').some(c=>c.type==='轉運抵達報班'&&c.job===j.id);
 function jobHtml(j){
  const B=(a,l,c='sec')=>`<button class="${c}" data-a="${a}" data-id="${j.id}">${l}</button>`;let b='';
@@ -134,11 +134,12 @@ function jobHtml(j){
  if(ex&&(s==='等裝櫃拖交'||s==='拖交中')){if(!j.handoffBy)b=B('takeover','接手拖交','pri');else if(nz(j.handoffBy)===nz(U.name))b=B('handoff','完成拖交','pri');else b='<span class="mu">其他司機已接手</span>'}
  else if(im&&(s==='等拆空拖交'||s==='拆空拖交中')){if(!j.handoffBy)b=B('iempty','拆空拖交','pri');else if(nz(j.handoffBy)===nz(U.name))b=B('ifinish','完成','pri');else b='<span class="mu">其他司機已接手</span>'}
  else if(s==='車場待運'&&yardable(j))b=B('ypick','從車場接櫃送貨','pri');
+ else if(s==='暫存待靠碼頭'&&(ex||im))b=B('tdock','接手靠碼頭','pri');
  else if(mine(j)){if(s==='已派車')b=B('accept','接收','pri');else if(im&&s==='已接收')b=B('ipick','上傳領櫃照片','pri');else if(im&&s==='執行中')b=B('ideliver','上傳送貨照片（靠碼頭）','pri');else if(ex&&(s==='已接收'||s==='執行中')&&!j.container)b=B('upload','上傳領櫃資訊','pri');else if(s==='已接收')b=B('start','開始執行','pri');else if(s==='執行中')b=ex?B('stop','停靠','pri')+B('yardin','放車場'):tr?(j.load==='空櫃'?B('yardin','放車場'):'')+B('tphoto','填櫃號／照片')+(arrived(j)?'<span class="mu">已抵達報班</span>':B('tarrive','抵達報班'))+B('finish','已完成','pri'):B('finish','完成','pri')}}
  const f=(l,v)=>v?`<span>${l}：<b>${esc(v)}</b></span>`:'';
- return `<div class="card job ${own(j)?'own ':''}${j.cat==='出口櫃'?'c-ex':j.cat==='進口櫃'?'c-im':j.cat==='轉運'?'c-tr':''}"><div class="h"><b>${esc(j.cat)}　從 ${esc(rt(j)[0]||'未提供起點')} → 到 ${esc(rt(j)[1]||'未提供終點')}${(j.cat==='出口櫃'||j.cat==='進口櫃')&&j.handoffBy?'（拖交路線）':''}</b><span class="pill">${esc(dst(j))}</span></div><div class="d">${legs(j)}${waitTag(j)}</div><div class="d">${f('日期',j.date)}${f('客戶／貨主',j.owner)}${f('櫃號',j.container)}${f('S/O',j.so)}${f('板架',j.rack)}${f('碼頭',j.pier)}${f('車牌',j.plate)}${f('司機',j.driver)}${f('預定交櫃地點',j.ret)}${f('實際交櫃地點',j.handoffLoc)}${f('電話',j.phone)}${f('拖交司機',j.handoffBy)}${f('代號',j.code)}${f('船公司',j.line)}${f('船名',j.vessel)}${f('航次',j.voyage)}${f('空／重',j.load)}${f('櫃型',j.ctype)}${f('櫃號2',j.container2)}${f('進／出口',j.dir)}${ph('領櫃照片',j.pphoto)}${ph('拖交照片',j.hphoto)}${ph('轉運照片',j.tphoto)}${ph('送貨照片',j.dphoto)}${ph('拆空照片',j.ephoto)}</div>${b?`<div class="bar" style="margin:10px 0 0">${b}</div>`:''}</div>`;
+ return `<div class="card job ${own(j)?'own ':''}${j.cat==='出口櫃'?'c-ex':j.cat==='進口櫃'?'c-im':j.cat==='轉運'?'c-tr':''}"><div class="h"><b>${esc(j.cat)}　從 ${esc(rt(j)[0]||'未提供起點')} → 到 ${esc(rt(j)[1]||'未提供終點')}${(j.cat==='出口櫃'||j.cat==='進口櫃')&&j.handoffBy?'（拖交路線）':''}</b><span class="pill">${esc(dst(j))}</span></div><div class="d">${legs(j)}${waitTag(j)}</div><div class="d">${f('日期',j.date)}${f('客戶／貨主',j.owner)}${f('櫃號',j.container)}${f('S/O',j.so)}${f('板架',j.rack)}${f('碼頭',j.pier)}${f('暫存備註',j.temp)}${f('車牌',j.plate)}${f('司機',j.driver)}${f('預定交櫃地點',j.ret)}${f('實際交櫃地點',j.handoffLoc)}${f('電話',j.phone)}${f('拖交司機',j.handoffBy)}${f('代號',j.code)}${f('船公司',j.line)}${f('船名',j.vessel)}${f('航次',j.voyage)}${f('空／重',j.load)}${f('櫃型',j.ctype)}${f('櫃號2',j.container2)}${f('進／出口',j.dir)}${ph('領櫃照片',j.pphoto)}${ph('拖交照片',j.hphoto)}${ph('轉運照片',j.tphoto)}${ph('送貨照片',j.dphoto)}${ph('拆空照片',j.ephoto)}</div>${b?`<div class="bar" style="margin:10px 0 0">${b}</div>`:''}</div>`;
 }
-const blocks=(j,plate)=>{if(['待安排','已完成','等裝櫃拖交','等拆空拖交','車場待運'].includes(j.status))return false;if(['拖交中','拆空拖交中'].includes(j.status))return nz(j.handoffPlate||j.plate)===nz(plate);return nz(j.plate)===nz(plate)};
+const blocks=(j,plate)=>{if(['待安排','已完成','等裝櫃拖交','等拆空拖交','車場待運','暫存待靠碼頭'].includes(j.status))return false;if(['拖交中','拆空拖交中'].includes(j.status))return nz(j.handoffPlate||j.plate)===nz(plate);return nz(j.plate)===nz(plate)};
 function waiting(){
  const by={};T('c').forEach(c=>{if(!by[nz(c.plate)]||c.at>by[nz(c.plate)].at)by[nz(c.plate)]=c});
  return Object.values(by).filter(c=>c.type!=='台中車場放板'&&c.type!=='不報班'&&c.type!=='取消報班'&&!offl(c)&&!T('x').some(x=>x.dock&&nz(x.plate)===nz(c.plate)&&x.at>c.at)&&!T('j').some(j=>blocks(j,c.plate)&&!(c.type==='轉運抵達報班'&&c.job===j.id)))
@@ -167,7 +168,7 @@ const A={
    if(!window.JSZip)await new Promise((ok,no)=>{const x=document.createElement('script');x.src='https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';x.onload=ok;x.onerror=()=>no(new Error('無法載入壓縮元件，請確認網路'));document.head.appendChild(x)});
    const zip=new JSZip(),inR=d=>d>=r.from&&d<=r.to,safe=x=>String(x||'').replace(/[\\/:*?"<>|\s]+/g,'_').replace(/\.[^.]*$/,'').slice(0,40);
    const jobs=T('j').filter(j=>inR(j.date||'')).sort((x,y)=>(x.date||'').localeCompare(y.date||'')),path={};let miss=0,n=0,tot=0;
-   const kinds=[['放車場','yphoto'],['車場接櫃','qphoto'],['領櫃','pphoto'],['拖交','hphoto'],['轉運','tphoto'],['送貨','dphoto'],['拆空','ephoto']];
+   const kinds=[['暫存','zphoto'],['放車場','yphoto'],['車場接櫃','qphoto'],['領櫃','pphoto'],['拖交','hphoto'],['轉運','tphoto'],['送貨','dphoto'],['拆空','ephoto']];
    if(r.ph==='是'){
     const as=window.claude&&await claude.use('assets');
     jobs.forEach(j=>kinds.forEach(([,k])=>{phl(j[k]).forEach(p=>{if(p.id)tot++})}));
@@ -194,10 +195,26 @@ const A={
   const r=await ask('領櫃照片',[{k:'container',l:'貨櫃號碼',v:j.container,ro:1},{k:'rack',l:'板架編號',v:j.rack,ro:1},{k:'dest',l:'送貨地點（可修改）',v:j.dest,r:1},{k:'photo',l:'上傳照片（必填）',t:'file',r:1}],'確定');if(!r)return;
   const p=await up(r.photo);j=D.find(x=>x.id===id);if(!j||j.status!=='已接收')return toast('此運單狀態已變更');
   j.dest=r.dest.trim();if(p)addPh(j,'pphoto',p);j.status='執行中';save();render();toast('領櫃照片已同步，送貨完成後請再上傳照片')},
- async ideliver(e){const id=e.dataset.id;let j=D.find(x=>x.id===id);if(!j||j.cat!=='進口櫃'||j.status!=='執行中')return;
-  const r=await ask('送貨照片（靠碼頭）',[{k:'container',l:'貨櫃號碼',v:j.container,ro:1},{k:'rack',l:'板架編號',v:j.rack,ro:1},{k:'dest',l:'送貨地點（可修改）',v:j.dest,r:1},{k:'pier',l:'停靠碼頭（幾號碼頭）',v:j.pier,r:1},{k:'photo',l:'上傳照片（必填）',t:'file',r:1}],'確定');if(!r)return;
-  const p=await up(r.photo);j=D.find(x=>x.id===id);if(!j||j.status!=='執行中')return toast('此運單狀態已變更');
-  j.dest=r.dest.trim();j.pier=r.pier.trim();if(p)addPh(j,'dphoto',p);j.status='等拆空拖交';addX(j.plate||U.plate,'',1);save();render();toast('已靠碼頭，等待拆空拖交')},
+ async dock(e,mode){const id=e.dataset.id;let j=D.find(x=>x.id===id);
+  const okS=x=>x&&(mode==='ideliver'?x.cat==='進口櫃'&&x.status==='執行中':mode==='stop'?x.cat==='出口櫃'&&x.status==='執行中':(x.cat==='進口櫃'||x.cat==='出口櫃')&&x.status==='暫存待靠碼頭');
+  if(!okS(j))return toast('此運單狀態已變更');
+  const imp=j.cat==='進口櫃',td=mode==='tdock',fx=imp||td;
+  const fs=[{k:'container',l:'貨櫃號碼',v:j.container,ro:fx?1:0,r:fx?0:1},{k:'rack',l:'板架編號',v:j.rack,ro:fx?1:0,r:fx?0:1}];
+  if(td)fs.push({k:'tn',l:'暫存備註（上一位司機的放置說明）',v:j.temp,ro:1});
+  if(imp)fs.push({k:'dest',l:td?'送貨地點':'送貨地點（可修改）',v:j.dest,r:td?0:1,ro:td?1:0});else if(td)fs.push({k:'dest',l:'送貨地點（可修改）',v:j.dest,r:1});
+  fs.push({k:'place',l:'這次要',t:'select',o:['靠碼頭','放暫存'],v:'靠碼頭'},{k:'pier',l:'停靠碼頭（幾號碼頭）',v:j.pier,r:1,when:['place','靠碼頭']},{k:'temp',l:imp?'暫存備註（櫃包放在哪裡，選填）':'暫存備註（櫃包放在哪裡，必填）',r:imp?0:1,when:['place','放暫存']});
+  if(mode==='ideliver')fs.push({k:'photo',l:'上傳照片（必填）',t:'file',r:1});else if(!imp)fs.push({k:'photo',l:'放暫存照片（選填）',t:'file',when:['place','放暫存']});
+  const r=await ask(td?'接手靠碼頭（貨櫃暫存中）':imp?'送貨照片（靠碼頭）':'停靠',fs,'確定');if(!r)return;
+  const p=await up(r.photo);j=D.find(x=>x.id===id);if(!okS(j))return toast('此運單狀態已變更');
+  if(mode==='stop'){j.container=r.container.trim();j.rack=r.rack.trim()}
+  if(mode==='ideliver')j.dest=r.dest.trim();else if(td&&!imp&&r.dest&&r.dest.trim())j.dest=r.dest.trim();
+  if(td){const v=veh(U.plate);j.plate=U.plate||'';j.driver=U.name;j.phone=v?v.phone:j.phone;j.tdockBy=U.name}
+  if(r.place==='放暫存'){j.temp=(r.temp||'').trim();j.tempBy=U.name;j.status='暫存待靠碼頭';j.pier='';if(p)addPh(j,'zphoto',p)}
+  else{j.pier=r.pier.trim();j.status=imp?'等拆空拖交':'等裝櫃拖交';if(p)addPh(j,imp?'dphoto':'zphoto',p)}
+  addX(j.plate||U.plate,'',1);save();render();toast(r.place==='放暫存'?'已放暫存，等待下一位司機靠碼頭':imp?'已靠碼頭，等待拆空拖交':'狀態已更新為「等裝櫃拖交」')},
+ ideliver(e){return A.dock(e,'ideliver')},
+ stop(e){return A.dock(e,'stop')},
+ tdock(e){return A.dock(e,'tdock')},
  async iempty(e){const id=e.dataset.id,ok=x=>x&&x.cat==='進口櫃'&&x.status==='等拆空拖交'&&!x.handoffBy;let j=D.find(x=>x.id===id);if(!ok(j))return toast('這筆已由其他司機接手');
   const r=await ask('拆空拖交',[{k:'container',l:'貨櫃號碼',v:j.container,ro:1},{k:'rack',l:'板架編號',v:j.rack,ro:1},{k:'ret',l:'交櫃地點（拖交司機填寫）',v:j.ret,r:1},{k:'photo',l:'上傳照片（必填）',t:'file',r:1}],'拆空拖交');if(!r)return;
   const p=await up(r.photo);j=D.find(x=>x.id===id);if(!ok(j))return toast('這筆已由其他司機接手');
@@ -223,7 +240,6 @@ const A={
  async tphoto(e){const j=D.find(x=>x.id===e.dataset.id);const r=await ask('轉運執行資料',[{k:'container',l:'貨櫃號碼 1',v:j.container},{k:'container2',l:'貨櫃號碼 2',v:j.container2},{k:'photo',l:'轉運照片（必填）',t:'file',r:1}]);if(!r)return;j.container=r.container.trim();j.container2=r.container2.trim();const p=await up(r.photo);if(p)addPh(j,'tphoto',p);save();render();toast('轉運資料已同步')},
  async tarrive(e){const j=D.find(x=>x.id===e.dataset.id);const r=await ask('轉運抵達報班（不會標記完成）',[{k:'plate',l:'車牌號碼',v:j.plate||U.plate,r:1},{k:'rack',l:'板架編號',v:j.rack,r:1},{k:'loc',l:'抵達地點',v:j.dest,r:1}],'確認抵達');if(!r)return;D.push({t:'c',id:uid(),job:j.id,plate:r.plate.trim(),driver:U.name,type:'轉運抵達報班',rack:r.rack,loc:r.loc,at:new Date().toISOString()});save();render();toast('抵達報班已同步')},
  async yard(){const lc=T('c').filter(c=>nz(c.plate)===nz(U.plate)&&c.type!=='轉運抵達報班').sort((x,y)=>y.at.localeCompare(x.at))[0]||{};const r=await ask('台中車場接／放板',[{k:'type',l:'作業',t:'select',o:['台中車場放板','台中車場接板報班'],v:'台中車場放板'},{k:'plate',l:'車牌號碼',v:U.plate,r:1},...rackFs(currentRack(U.plate),1)],'確認');if(!r)return;r.rack=rackOf(r);if(!r.rack)return toast('請選擇板架編號');U.plate=r.plate.trim();if(r.type==='台中車場接板報班'){const bj=boundJob(r.rack);if(bj)return A.ypick({dataset:{id:bj.id}})}if(r.type==='台中車場放板'&&dropBlock(r.rack))return;const pp=D.find(x=>x.id===pid(U.name));if(pp)pp.plate=U.plate;D.push({t:'c',id:uid(),plate:U.plate,driver:U.name,type:r.type,rack:r.rack,loc:'台中車場',at:new Date().toISOString()});rackSync(r.type,r.rack,U.name);save();render();toast('車場作業已同步')},
- async stop(e){const j=D.find(x=>x.id===e.dataset.id);const r=await ask('停靠',[{k:'container',l:'櫃號',v:j.container,r:1},{k:'rack',l:'板架編號',v:j.rack,r:1},{k:'pier',l:'停靠碼頭',v:j.pier,r:1}]);if(!r)return;Object.assign(j,r,{status:'等裝櫃拖交'});addX(j.plate||U.plate,'',1);save();render();toast('狀態已更新為「等裝櫃拖交」')},
  async finish(e){const id=e.dataset.id;let j=D.find(x=>x.id===id);if(!j)return;const r=(j.cat==='轉運'&&arrived(j))?null:await askDone(j);j=D.find(x=>x.id===id);if(!j)return;j.status='已完成';pushDone(j,U.name,r);save();render()},
  async handoff(e){const id=e.dataset.id,ok=x=>x&&x.cat==='出口櫃'&&['等裝櫃拖交','拖交中'].includes(x.status)&&(!x.handoffBy||nz(x.handoffBy)===nz(U.name));let j=D.find(x=>x.id===id);if(!ok(j))return toast('此工作已不可拖交');
  const r=await ask('完成拖交',[{k:'container',l:'貨櫃號碼',v:j.container,ro:1},{k:'so',l:'S/O',v:j.so,ro:1},{k:'rack',l:'板架編號',v:j.rack,ro:1},{k:'loc',l:'交櫃地點',v:j.ret||j.dest,r:1},{k:'photo',l:phl(j.hphoto).length?'追加照片（選填，每個項目最多共 4 張）':'上傳照片（必填）',t:'file',r:!phl(j.hphoto).length,mx:Math.max(0,4-phl(j.hphoto).length)}],'完成拖交');if(!r)return;
